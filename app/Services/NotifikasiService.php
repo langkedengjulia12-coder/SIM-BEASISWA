@@ -55,6 +55,18 @@ class NotifikasiService
         return $staf->count();
     }
 
+    /** Kirim ke seluruh pengguna aktif pada peran tertentu (mis. Admin WR4). */
+    public function kirimKeRole(array $roles, string $jenis, string $judul, string $isi): int
+    {
+        $akun = Pengguna::whereIn('role', $roles)->where('status_aktif', true)->get();
+
+        foreach ($akun as $a) {
+            $this->kirim($a, $jenis, $judul, $isi);
+        }
+
+        return $akun->count();
+    }
+
     /** Email langsung (mis. kredensial akun mitra) tanpa menyimpan isi pesan. */
     public function kirimEmail(?string $alamat, string $subjek, string $isi): bool
     {

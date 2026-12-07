@@ -26,7 +26,7 @@ class SkemaBeasiswa extends Model
     ];
 
     protected $fillable = [
-        'id_skema', 'nama_skema', 'jenis', 'kuota', 'nominal_per_penerima', 'ipk_minimum',
+        'id_skema', 'id_pelaksanaan', 'nama_skema', 'jenis', 'kuota', 'nominal_per_penerima', 'ipk_minimum',
         'kriteria_seleksi', 'tgl_buka', 'tgl_tutup', 'aturan_penyaluran', 'status',
     ];
 
@@ -37,6 +37,11 @@ class SkemaBeasiswa extends Model
         'tgl_buka' => 'date',
         'tgl_tutup' => 'date',
     ];
+
+    public function pelaksanaan()
+    {
+        return $this->belongsTo(Pelaksanaan::class, 'id_pelaksanaan', 'id_pelaksanaan');
+    }
 
     public function komitmen()
     {

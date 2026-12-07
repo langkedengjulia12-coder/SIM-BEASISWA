@@ -15,18 +15,30 @@ class Kontrak extends Model
 
     protected $fillable = [
         'id_kontrak', 'id_mitra', 'no_dokumen', 'judul', 'jenis_dokumen', 'tgl_mulai',
-        'tgl_berakhir', 'nilai_komitmen', 'status', 'file_dokumen',
+        'tgl_berakhir', 'nilai_komitmen', 'status', 'file_dokumen', 'id_pembuka', 'tgl_dibuka',
     ];
 
     protected $casts = [
         'tgl_mulai' => 'date',
         'tgl_berakhir' => 'date',
         'nilai_komitmen' => 'float',
+        'tgl_dibuka' => 'date',
     ];
 
     public function mitra()
     {
         return $this->belongsTo(Mitra::class, 'id_mitra', 'id_mitra');
+    }
+
+    /** Admin WR4 yang membuka kerja sama. */
+    public function pembuka()
+    {
+        return $this->belongsTo(Pengguna::class, 'id_pembuka', 'id_pengguna');
+    }
+
+    public function pelaksanaan()
+    {
+        return $this->hasMany(Pelaksanaan::class, 'id_kontrak', 'id_kontrak');
     }
 
     public function komitmen()

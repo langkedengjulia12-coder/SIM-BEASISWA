@@ -39,10 +39,9 @@
                     ? ['dashboard.admin', 'Dashboard Admin WR3', $i['home'], ['dashboard.admin']]
                     : ['beranda', 'Beranda', $i['home'], ['beranda']],
             ]],
-            ['Kemitraan & Donor', [
-                ['mitra.index', 'Data Mitra & Donor', $i['org'], ['mitra.*']],
-                ['kontrak.index', 'Kontrak Kerja Sama', $i['doc'], ['kontrak.*']],
-                ['komitmen.index', 'Komitmen Dana', $i['cash'], ['komitmen.*']],
+            ['Pelaksanaan Kerja Sama', [
+                ['pelaksanaan.index', 'Pelaksanaan Kerja Sama', $i['org'], ['pelaksanaan.*']],
+                ['komitmen.index', 'Komitmen Dana (lihat)', $i['cash'], ['komitmen.*']],
             ]],
             ['Beasiswa', [
                 ['skema.index', 'Skema Beasiswa', $i['cap'], ['skema.*']],
@@ -60,6 +59,19 @@
         if ($user->isAdmin()) {
             $menus[] = ['Administrasi', [['pengguna.index', 'Kelola Pengguna', $i['user'], ['pengguna.*']]]];
         }
+    } elseif ($user->isWr4()) {
+        // Admin WR4 (Wakil Rektor 4 Bidang Kerja Sama): membuka kerja sama
+        $menus = [
+            ['Membuka Kerja Sama', [
+                ['mitra.index', 'Data Mitra & Donor', $i['org'], ['mitra.*']],
+                ['kontrak.index', 'Kontrak Kerja Sama', $i['doc'], ['kontrak.*']],
+                ['komitmen.index', 'Komitmen Dana', $i['cash'], ['komitmen.*']],
+            ]],
+            ['Pantauan', [
+                ['pelaksanaan.index', 'Pelaksanaan (lihat)', $i['eye'], ['pelaksanaan.*']],
+                ['laporan.index', 'Laporan Realisasi', $i['chart'], ['laporan.*']],
+            ]],
+        ];
     } elseif ($user->isMitra()) {
         $menus = [['Portal Mitra', [
             ['laporan.index', 'Laporan Penyaluran', $i['chart'], ['laporan.*']],

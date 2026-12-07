@@ -7,7 +7,8 @@ use ZipArchive;
 
 /**
  * Penulis berkas .xlsx minimal (satu sheet) tanpa pustaka eksternal.
- * Membutuhkan ekstensi PHP zip (aktif secara bawaan di XAMPP/Laragon).
+ * Memakai ZipArchive bila ekstensi zip aktif; bila tidak, memakai pengemas ZIP
+ * murni PHP (lihat zipManual) sehingga ekspor XLSX tetap berjalan.
  */
 class XlsxWriter
 {
@@ -18,10 +19,6 @@ class XlsxWriter
      */
     public static function buat(string $judul, string $subjudul, array $header, array $rows, array $tipe = []): string
     {
-        if (! class_exists(ZipArchive::class)) {
-            throw new RuntimeException('Ekstensi PHP zip tidak aktif.');
-        }
-
         $n = count($header);
         $sheetRows = '';
         $r = 1;
@@ -101,6 +98,10 @@ class XlsxWriter
             'xl/worksheets/sheet1.xml' => $sheet,
         ];
 
+        if (! class_exists(ZipArchive::class)) {
+            return self::zipManual($files);
+        }
+
         $tmp = tempnam(sys_get_temp_dir(), 'xlsx');
         $zip = new ZipArchive();
         if ($zip->open($tmp, ZipArchive::OVERWRITE) !== true) {
@@ -114,6 +115,50 @@ class XlsxWriter
         @unlink($tmp);
 
         return $bin;
+    }
+
+    /**
+     * Pengemas ZIP murni PHP (cadangan bila ekstensi zip tidak aktif).
+     *
+     * @param  array<string,string>  $files  nama berkas => isi
+     */
+    private static function zipManual(array $files): string
+    {
+        $lokal = '';
+        $pusat = '';
+        $jumlah = 0;
+        $waktu = 0x0000;      // 00:00:00
+        $tanggal = 0x0021;    // 1980-01-01
+
+        foreach ($files as $nama => $isi) {
+            $nama = (string) $nama;
+            $isi = (string) $isi;
+            $crc = crc32($isi);
+            $ukuran = strlen($isi);
+
+            $metode = 0;
+            $data = $isi;
+            if (function_exists('gzdeflate')) {
+                $z = gzdeflate($isi, 6);
+                if ($z !== false && strlen($z) < $ukuran) {
+                    $metode = 8;
+                    $data = $z;
+                }
+            }
+            $ukuranKompres = strlen($data);
+
+            $offset = strlen($lokal);
+            $lokal .= pack('VvvvvvVVVvv', 0x04034b50, 20, 0x0800, $metode, $waktu, $tanggal, $crc, $ukuranKompres, $ukuran, strlen($nama), 0)
+                .$nama.$data;
+
+            $pusat .= pack('VvvvvvvVVVvvvvvVV', 0x02014b50, 20, 20, 0x0800, $metode, $waktu, $tanggal, $crc, $ukuranKompres, $ukuran, strlen($nama), 0, 0, 0, 0, 0, $offset)
+                .$nama;
+            $jumlah++;
+        }
+
+        $akhir = pack('VvvvvVVv', 0x06054b50, 0, 0, $jumlah, $jumlah, strlen($pusat), strlen($lokal), 0);
+
+        return $lokal.$pusat.$akhir;
     }
 
     private static function barisTeks(int $r, array $nilai, int $style): string

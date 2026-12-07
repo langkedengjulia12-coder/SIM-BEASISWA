@@ -10,6 +10,7 @@ return new class extends Migration
     {
         Schema::create('t_skema_beasiswa', function (Blueprint $t) {
             $t->char('id_skema', 9)->primary();                   // SB.yy.nnn
+            $t->char('id_pelaksanaan', 10);                       // skema berada di bawah pelaksanaan kerja sama
             $t->string('nama_skema', 100);
             $t->string('jenis', 15);                              // prestasi / bantuan_biaya / riset
             $t->unsignedSmallInteger('kuota');
@@ -20,6 +21,8 @@ return new class extends Migration
             $t->date('tgl_tutup');
             $t->string('aturan_penyaluran', 15)->default('per_semester'); // sekaligus / per_semester / bulanan
             $t->string('status', 10)->default('draf');            // draf / dibuka / ditutup / selesai
+
+            $t->foreign('id_pelaksanaan')->references('id_pelaksanaan')->on('t_pelaksanaan');
         });
     }
 

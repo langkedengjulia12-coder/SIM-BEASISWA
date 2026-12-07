@@ -6,6 +6,7 @@ use App\Models\KomitmenDana;
 use App\Models\Kontrak;
 use App\Models\Mahasiswa;
 use App\Models\Mitra;
+use App\Models\Pelaksanaan;
 use App\Models\Pengguna;
 use App\Models\SkemaBeasiswa;
 use App\Support\Kode;
@@ -25,6 +26,12 @@ trait Data
     protected function admin(): Pengguna
     {
         return $this->akun(Pengguna::ROLE_ADMIN, 'admin1');
+    }
+
+    /** Admin WR4 (Kerja Sama): membuka kerja sama. */
+    protected function wr4(): Pengguna
+    {
+        return Pengguna::where('username', 'wr4a')->first() ?? $this->akun(Pengguna::ROLE_WR4, 'wr4a');
     }
 
     protected function staf(): Pengguna
@@ -58,11 +65,28 @@ trait Data
             'no_dokumen' => 'DOK-'.uniqid(), 'judul' => 'Kerja sama uji', 'jenis_dokumen' => 'MoU',
             'tgl_mulai' => now()->subDays(10)->toDateString(), 'tgl_berakhir' => now()->addDays($hariBerakhir)->toDateString(),
             'nilai_komitmen' => $nilai, 'status' => 'aktif',
+            'id_pembuka' => $this->wr4()->id_pengguna, 'tgl_dibuka' => now()->toDateString(),
+        ]);
+    }
+
+    /** Pelaksanaan kerja sama (default: berjalan, alokasi Rp 50 juta, pada kontrak aktif baru). */
+    protected function pelaksanaan(?Kontrak $k = null, array $o = []): Pelaksanaan
+    {
+        $k ??= $this->kontrakAktif($this->mitraTerverifikasi('PT Pel '.uniqid()));
+        $pelaksana = Pengguna::where('username', 'stafp')->first() ?? $this->akun(Pengguna::ROLE_STAF, 'stafp');
+
+        return Pelaksanaan::create($o + [
+            'id_pelaksanaan' => Kode::berikutnya('t_pelaksanaan', 'id_pelaksanaan', 'PL', 4), 'id_kontrak' => $k->id_kontrak,
+            'id_pelaksana' => $pelaksana->id_pengguna, 'nama_program' => 'Program Uji',
+            'tgl_mulai' => now()->subDay()->toDateString(), 'tgl_selesai' => now()->addDays(200)->toDateString(),
+            'target_penerima' => 4, 'alokasi_dana' => 50000000, 'status' => 'berjalan',
         ]);
     }
 
     protected function skema(array $o = []): SkemaBeasiswa
     {
+        $o['id_pelaksanaan'] ??= $this->pelaksanaan()->id_pelaksanaan;
+
         return SkemaBeasiswa::create($o + [
             'id_skema' => Kode::berikutnya('t_skema_beasiswa', 'id_skema', 'SB', 3), 'nama_skema' => 'Skema Uji',
             'jenis' => 'prestasi', 'kuota' => 2, 'nominal_per_penerima' => 1000000, 'ipk_minimum' => 3.5,

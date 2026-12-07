@@ -17,7 +17,7 @@ class KontrakController extends Controller
 {
     public function index(Request $request)
     {
-        $q = Kontrak::with('mitra')->orderByDesc('id_kontrak');
+        $q = Kontrak::with('mitra', 'pembuka')->orderByDesc('id_kontrak');
         if ($status = $request->input('status')) {
             $q->where('status', $status);
         }
@@ -65,6 +65,8 @@ class KontrakController extends Controller
             'nilai_komitmen' => $data['nilai_komitmen'],
             'status' => $data['status'],
             'file_dokumen' => $path,
+            'id_pembuka' => $request->user()->id_pengguna,   // Admin WR4 yang membuka kerja sama
+            'tgl_dibuka' => now()->toDateString(),
         ]));
 
         LogAktivitas::catat('tambah', 'kontrak', "Kontrak {$kontrak->id_kontrak} ({$kontrak->no_dokumen})");

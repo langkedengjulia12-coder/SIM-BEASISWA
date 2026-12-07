@@ -10,6 +10,7 @@ use App\Http\Controllers\MitraController;
 use App\Http\Controllers\MonitoringController;
 use App\Http\Controllers\NotifikasiController;
 use App\Http\Controllers\PendaftaranController;
+use App\Http\Controllers\PelaksanaanController;
 use App\Http\Controllers\PenetapanController;
 use App\Http\Controllers\PenggunaController;
 use App\Http\Controllers\PenilaianController;
@@ -23,8 +24,8 @@ use Illuminate\Support\Facades\Route;
 |--------------------------------------------------------------------------
 | Rute SIM-BEASISWA UKRI - mengikuti SKPL OO (P-01 s.d. P-18)
 |--------------------------------------------------------------------------
-| Peran: admin_wr3 | staf_beasiswa | mahasiswa | mitra
-| Admin WR3 otomatis lolos seluruh rute staf_beasiswa.
+| Peran: admin_wr3 | admin_wr4 | staf_beasiswa | mahasiswa | mitra
+| Admin WR3 otomatis lolos seluruh rute staf_beasiswa. Admin WR4 (Kerja Sama) terpisah: membuka kerja sama.
 */
 
 require __DIR__.'/auth.php';
@@ -51,23 +52,6 @@ Route::middleware('auth')->group(function () {
     // ---------------- Staf Unit Beasiswa (+ Admin WR3) ----------------
     Route::middleware('role:staf_beasiswa')->group(function () {
         Route::get('/beranda', [DashboardController::class, 'beranda'])->name('beranda');
-
-        // P-02 Mitra & Donor
-        Route::get('/mitra', [MitraController::class, 'index'])->name('mitra.index');
-        Route::post('/mitra', [MitraController::class, 'store'])->name('mitra.store');
-        Route::put('/mitra/{mitra}', [MitraController::class, 'update'])->name('mitra.update');
-        Route::post('/mitra/{mitra}/verifikasi', [MitraController::class, 'verifikasi'])->name('mitra.verifikasi');
-
-        // P-03 Kontrak
-        Route::get('/kontrak', [KontrakController::class, 'index'])->name('kontrak.index');
-        Route::post('/kontrak', [KontrakController::class, 'store'])->name('kontrak.store');
-        Route::post('/kontrak/{kontrak}/aktifkan', [KontrakController::class, 'aktifkan'])->name('kontrak.aktifkan');
-        Route::post('/kontrak/{kontrak}/perpanjang', [KontrakController::class, 'perpanjang'])->name('kontrak.perpanjang');
-        Route::get('/kontrak/{kontrak}/berkas', [KontrakController::class, 'berkas'])->name('kontrak.berkas');
-
-        // P-04 Komitmen (tambah & catat penerimaan)
-        Route::post('/komitmen', [KomitmenController::class, 'store'])->name('komitmen.store');
-        Route::post('/komitmen/{komitmen}/penerimaan', [KomitmenController::class, 'catatPenerimaan'])->name('komitmen.penerimaan');
 
         // P-05 Skema
         Route::get('/skema', [SkemaController::class, 'index'])->name('skema.index');
@@ -103,8 +87,37 @@ Route::middleware('auth')->group(function () {
         Route::post('/monitoring', [MonitoringController::class, 'perbarui'])->name('monitoring.perbarui');
     });
 
-    // Staf + Mitra: P-04 (lihat komitmen) & P-13 (laporan)
-    Route::middleware('role:staf_beasiswa,mitra')->group(function () {
+    // ---------------- Admin WR4 (membuka kerja sama) - SKPL Revisi B ----------------
+    Route::middleware('role:admin_wr4')->group(function () {
+        // P-02 Mitra & Donor
+        Route::get('/mitra', [MitraController::class, 'index'])->name('mitra.index');
+        Route::post('/mitra', [MitraController::class, 'store'])->name('mitra.store');
+        Route::put('/mitra/{mitra}', [MitraController::class, 'update'])->name('mitra.update');
+        Route::post('/mitra/{mitra}/verifikasi', [MitraController::class, 'verifikasi'])->name('mitra.verifikasi');
+
+        // P-03 Kontrak (MoU / MoA)
+        Route::get('/kontrak', [KontrakController::class, 'index'])->name('kontrak.index');
+        Route::post('/kontrak', [KontrakController::class, 'store'])->name('kontrak.store');
+        Route::post('/kontrak/{kontrak}/aktifkan', [KontrakController::class, 'aktifkan'])->name('kontrak.aktifkan');
+        Route::post('/kontrak/{kontrak}/perpanjang', [KontrakController::class, 'perpanjang'])->name('kontrak.perpanjang');
+        Route::get('/kontrak/{kontrak}/berkas', [KontrakController::class, 'berkas'])->name('kontrak.berkas');
+
+        // P-04 Komitmen dana (tambah & catat penerimaan)
+        Route::post('/komitmen', [KomitmenController::class, 'store'])->name('komitmen.store');
+        Route::post('/komitmen/{komitmen}/penerimaan', [KomitmenController::class, 'catatPenerimaan'])->name('komitmen.penerimaan');
+    });
+
+    // P-19 Pelaksanaan Kerja Sama: Staf / Admin WR3 mengelola; Admin WR4 hanya melihat
+    Route::get('/pelaksanaan', [PelaksanaanController::class, 'index'])->middleware('role:staf_beasiswa,admin_wr4')->name('pelaksanaan.index');
+    Route::middleware('role:staf_beasiswa')->group(function () {
+        Route::post('/pelaksanaan', [PelaksanaanController::class, 'store'])->name('pelaksanaan.store');
+        Route::post('/pelaksanaan/{pelaksanaan}/mulai', [PelaksanaanController::class, 'mulai'])->name('pelaksanaan.mulai');
+        Route::post('/pelaksanaan/{pelaksanaan}/selesai', [PelaksanaanController::class, 'selesai'])->name('pelaksanaan.selesai');
+        Route::post('/pelaksanaan/{pelaksanaan}/batalkan', [PelaksanaanController::class, 'batalkan'])->name('pelaksanaan.batalkan');
+    });
+
+    // Komitmen (lihat: WR4, Staf/WR3, Mitra) & P-13 laporan (Staf/WR3, WR4, Mitra)
+    Route::middleware('role:staf_beasiswa,mitra,admin_wr4')->group(function () {
         Route::get('/komitmen', [KomitmenController::class, 'index'])->name('komitmen.index');
         Route::get('/laporan', [LaporanController::class, 'index'])->name('laporan.index');
         Route::post('/laporan', [LaporanController::class, 'tampil'])->name('laporan.tampil');

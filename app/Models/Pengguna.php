@@ -15,12 +15,14 @@ class Pengguna extends Authenticatable
     public $timestamps = false;
 
     public const ROLE_ADMIN = 'admin_wr3';
+    public const ROLE_WR4 = 'admin_wr4';
     public const ROLE_STAF = 'staf_beasiswa';
     public const ROLE_MAHASISWA = 'mahasiswa';
     public const ROLE_MITRA = 'mitra';
 
     public const LABEL_ROLE = [
         self::ROLE_ADMIN => 'Admin WR3',
+        self::ROLE_WR4 => 'Admin WR4 (Kerja Sama)',
         self::ROLE_STAF => 'Staf Unit Beasiswa',
         self::ROLE_MAHASISWA => 'Mahasiswa',
         self::ROLE_MITRA => 'Mitra / Donor',
@@ -56,6 +58,12 @@ class Pengguna extends Authenticatable
     public function isAdmin(): bool
     {
         return $this->role === self::ROLE_ADMIN;
+    }
+
+    /** Admin WR4 membuka kerja sama (mitra, kontrak, komitmen dana); tidak mewarisi hak Staf (SKPL Rev B). */
+    public function isWr4(): bool
+    {
+        return $this->role === self::ROLE_WR4;
     }
 
     /** Admin WR3 adalah generalisasi Staf Unit Beasiswa (SKPL 2.2.1). */

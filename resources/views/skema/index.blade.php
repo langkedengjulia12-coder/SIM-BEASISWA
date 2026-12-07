@@ -26,6 +26,7 @@
             <div>
                 <p class="text-xs font-mono text-slate-400">{{ $s->id_skema }}</p>
                 <h3 class="text-lg font-semibold text-slate-800">{{ $s->nama_skema }}</h3>
+                <p class="text-xs text-slate-500">Pelaksanaan: {{ $s->pelaksanaan->nama_program ?? '-' }} &middot; {{ $s->pelaksanaan->kontrak->mitra->nama_mitra ?? '-' }}</p>
                 <p class="text-sm text-slate-500">{{ $s->label_jenis }} &middot; IPK min. {{ number_format($s->ipk_minimum, 2) }} &middot; {{ $aturan[$s->aturan_penyaluran] }} ({{ $s->jumlah_termin }} termin)</p>
             </div>
             <x-status-badge :s="$s->status" />

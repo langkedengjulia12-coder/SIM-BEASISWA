@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Models\LogAktivitas;
+use App\Models\Pelaksanaan;
 use App\Models\SkemaBeasiswa;
 use App\Support\Kode;
 use Illuminate\Http\Request;
@@ -14,10 +15,11 @@ class SkemaController extends Controller
 {
     public function index()
     {
-        $skema = SkemaBeasiswa::withCount(['pendaftaran', 'penerima'])->orderByDesc('id_skema')->get();
+        $skema = SkemaBeasiswa::with('pelaksanaan.kontrak.mitra')->withCount(['pendaftaran', 'penerima'])->orderByDesc('id_skema')->get();
 
         return view('skema.index', [
             'skema' => $skema,
+            'pelaksanaan' => Pelaksanaan::with('kontrak.mitra')->where('status', 'berjalan')->orderBy('id_pelaksanaan')->get(),
             'jenis' => SkemaBeasiswa::JENIS,
             'aturan' => SkemaBeasiswa::ATURAN,
         ]);
@@ -26,6 +28,7 @@ class SkemaController extends Controller
     private function aturan(): array
     {
         return [
+            'id_pelaksanaan' => ['required', Rule::exists('t_pelaksanaan', 'id_pelaksanaan')],
             'nama_skema' => ['required', 'string', 'max:100'],
             'jenis' => ['required', Rule::in(array_keys(SkemaBeasiswa::JENIS))],
             'kuota' => ['required', 'integer', 'min:1', 'max:32000'],
@@ -48,6 +51,7 @@ class SkemaController extends Controller
     private function atribut(array $d): array
     {
         return [
+            'id_pelaksanaan' => $d['id_pelaksanaan'],
             'nama_skema' => $d['nama_skema'],
             'jenis' => $d['jenis'],
             'kuota' => $d['kuota'],
@@ -71,9 +75,22 @@ class SkemaController extends Controller
     }
 
     /** Langkah 2-3 ALGO-05: kebutuhan dana tidak boleh melebihi sisa komitmen terkait. */
-    private function danaKurang(SkemaBeasiswa $s): bool
+    private function komitmenKurang(SkemaBeasiswa $s): bool
     {
         return $s->kebutuhan_dana > $s->sisaKomitmen();
+    }
+
+    /** Rev B: kebutuhan dana juga tidak boleh melebihi sisa alokasi dana pelaksanaan. */
+    private function alokasiKurang(SkemaBeasiswa $s): bool
+    {
+        $pel = $s->pelaksanaan;
+
+        return $pel && $s->kebutuhan_dana > $pel->sisaAlokasi($s->id_skema ?: null);
+    }
+
+    private function pelaksanaanBerjalan(string $id): bool
+    {
+        return Pelaksanaan::where('id_pelaksanaan', $id)->where('status', 'berjalan')->exists();
     }
 
     public function store(Request $request)
@@ -82,6 +99,12 @@ class SkemaController extends Controller
 
         if (! $this->bobotValid($data)) {
             return back()->withInput()->with('error', 'Total bobot kriteria harus 100%.');
+        }
+        if (! $this->pelaksanaanBerjalan($data['id_pelaksanaan'])) {
+            return back()->withInput()->with('error', 'Skema hanya dapat dibuat pada pelaksanaan kerja sama yang berstatus berjalan.');
+        }
+        if ($this->alokasiKurang(new SkemaBeasiswa($this->atribut($data)))) {
+            return back()->withInput()->with('error', 'Kuota x nominal melebihi komitmen dana atau sisa alokasi dana pelaksanaan.');
         }
 
         $skema = DB::transaction(fn () => SkemaBeasiswa::create($this->atribut($data) + [
@@ -106,11 +129,16 @@ class SkemaController extends Controller
             return back()->withInput()->with('error', 'Total bobot kriteria harus 100%.');
         }
 
-        $skema->fill($this->atribut($data));
+        if ($data['id_pelaksanaan'] !== $skema->id_pelaksanaan && ! $this->pelaksanaanBerjalan($data['id_pelaksanaan'])) {
+            return back()->withInput()->with('error', 'Skema hanya dapat dibuat pada pelaksanaan kerja sama yang berstatus berjalan.');
+        }
 
-        // Skema yang sudah punya komitmen terkait atau sudah dibuka wajib lolos cek dana
-        if (($skema->komitmen()->exists() || $skema->status !== 'draf') && $this->danaKurang($skema)) {
-            return back()->withInput()->with('error', 'Kuota x nominal melebihi komitmen dana yang tersedia.');
+        $skema->fill($this->atribut($data));
+        $skema->unsetRelation('pelaksanaan');
+
+        // Rev B: selalu cek sisa alokasi pelaksanaan; cek komitmen bila sudah ada komitmen terkait / sudah dibuka
+        if ($this->alokasiKurang($skema) || (($skema->komitmen()->exists() || $skema->status !== 'draf') && $this->komitmenKurang($skema))) {
+            return back()->withInput()->with('error', 'Kuota x nominal melebihi komitmen dana atau sisa alokasi dana pelaksanaan.');
         }
 
         $skema->save();
@@ -131,8 +159,11 @@ class SkemaController extends Controller
         if ($skema->tgl_tutup->lt(now()->startOfDay())) {
             return back()->with('error', 'Periode pendaftaran sudah lewat. Ubah tanggal tutup terlebih dahulu.');
         }
-        if ($this->danaKurang($skema)) {
-            return back()->with('error', 'Kuota x nominal melebihi komitmen dana yang tersedia.');
+        if ($skema->pelaksanaan?->status !== 'berjalan') {
+            return back()->with('error', 'Skema hanya dapat dibuat pada pelaksanaan kerja sama yang berstatus berjalan.');
+        }
+        if ($this->alokasiKurang($skema) || $this->komitmenKurang($skema)) {
+            return back()->with('error', 'Kuota x nominal melebihi komitmen dana atau sisa alokasi dana pelaksanaan.');
         }
 
         $skema->update(['status' => 'dibuka']);

@@ -4,7 +4,7 @@
 @section('page-subtitle', 'Komitmen dan realisasi penerimaan dana dari mitra (P-04)')
 
 @section('content')
-@php $staf = auth()->user()->isStaf(); @endphp
+@php $staf = auth()->user()->isWr4(); /* Rev B: hanya Admin WR4 yang mengelola komitmen */ @endphp
 
 <div class="mb-6 grid gap-4 sm:grid-cols-3">
     <div class="rounded-xl border border-slate-200 bg-white p-5 shadow-sm"><p class="text-sm text-slate-500">Total Komitmen</p><p class="mt-1 text-xl font-bold text-slate-800">{{ \App\Support\Kode::rupiah($total['komitmen']) }}</p></div>

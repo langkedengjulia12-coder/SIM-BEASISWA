@@ -12,7 +12,7 @@ use Illuminate\Validation\Rule;
 /** P-17 Kelola Pengguna (UC-17, ALGO-17) - khusus Admin WR3. */
 class PenggunaController extends Controller
 {
-    private const ROLE_BARU = [Pengguna::ROLE_ADMIN, Pengguna::ROLE_STAF, Pengguna::ROLE_MAHASISWA];
+    private const ROLE_BARU = [Pengguna::ROLE_ADMIN, Pengguna::ROLE_WR4, Pengguna::ROLE_STAF, Pengguna::ROLE_MAHASISWA];
 
     public function index(Request $request)
     {

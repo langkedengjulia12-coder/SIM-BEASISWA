@@ -10,6 +10,7 @@ use App\Models\Mitra;
 use App\Models\Pendaftaran;
 use App\Models\Penerima;
 use App\Models\Penilaian;
+use App\Models\Pelaksanaan;
 use App\Models\Pengguna;
 use App\Models\Penyaluran;
 use App\Models\SkemaBeasiswa;
@@ -26,11 +27,13 @@ use Illuminate\Database\Seeder;
 class DemoDataSeeder extends Seeder
 {
     private DokumenService $dok;
+    private Pengguna $wr4;
 
     public function run(): void
     {
         $this->dok = new DokumenService();
         $staf = Pengguna::where('username', 'staf.beasiswa')->first();
+        $this->wr4 = Pengguna::where('username', 'admin.wr4')->first();   // Admin WR4 membuka kerja sama
         $hari = now();
 
         // ---------------- Mitra ----------------
@@ -43,11 +46,17 @@ class DemoDataSeeder extends Seeder
         $k2 = $this->kontrak($m2, 'MoA/UKRI/2026/002', 'Bantuan biaya pendidikan', $hari->copy()->subMonths(11), $hari->copy()->addDays(20), 60000000, 'aktif');
         $this->kontrak($m1, 'MoU/UKRI/2026/003', 'Beasiswa riset (rencana)', $hari->copy()->addMonth(), $hari->copy()->addMonths(13), 80000000, 'draf');
 
+        // ---------------- Pelaksanaan kerja sama (Admin WR3 / Staf melaksanakan kontrak yang dibuka WR4) ----------------
+        $pl1 = $this->pelaksanaan($k1, 'Beasiswa Prestasi UKRI 2026', 60000000, 4, 'berjalan', $hari->copy()->subMonths(2), $hari->copy()->addMonths(9), $staf);
+        $pl3 = $this->pelaksanaan($k1, 'Beasiswa Riset Mahasiswa', 40000000, 3, 'berjalan', $hari->copy()->subDays(5), $hari->copy()->addMonths(9), $staf);
+        $pl2 = $this->pelaksanaan($k2, 'Bantuan Biaya Pendidikan 2026', 30000000, 4, 'berjalan', $hari->copy()->subMonths(10), $hari->copy()->addDays(15), $staf);
+        $this->pelaksanaan($k2, 'Bantuan Biaya Lanjutan (rencana)', 20000000, 3, 'direncanakan', $hari->copy()->addDays(10), $hari->copy()->addDays(18), $staf);
+
         // ---------------- Skema ----------------
-        $prestasi = $this->skema('Beasiswa Prestasi Akademik 2026', 'prestasi', 2, 5000000, 3.50, [40, 30, 30], -10, 20);
-        $bantuan = $this->skema('Bantuan Biaya Pendidikan 2026', 'bantuan_biaya', 2, 3000000, 3.00, [30, 10, 60], -5, 25);
-        $riset = $this->skema('Beasiswa Riset Mahasiswa 2026', 'riset', 3, 6000000, 3.30, [30, 20, 50], 15, 60, 'draf');
-        $lalu = $this->skema('Beasiswa Prestasi Semester Lalu', 'prestasi', 2, 4000000, 3.30, [50, 25, 25], -60, -30, 'ditutup');
+        $prestasi = $this->skema($pl1, 'Beasiswa Prestasi Akademik 2026', 'prestasi', 2, 5000000, 3.50, [40, 30, 30], -10, 20);
+        $bantuan = $this->skema($pl2, 'Bantuan Biaya Pendidikan 2026', 'bantuan_biaya', 2, 3000000, 3.00, [30, 10, 60], -5, 25);
+        $riset = $this->skema($pl3, 'Beasiswa Riset Mahasiswa 2026', 'riset', 3, 6000000, 3.30, [30, 20, 50], 15, 60, 'draf');
+        $lalu = $this->skema($pl1, 'Beasiswa Prestasi Semester Lalu', 'prestasi', 2, 4000000, 3.30, [50, 25, 25], -60, -30, 'ditutup');
 
         // ---------------- Komitmen ----------------
         $this->komitmen($k1, $prestasi, 40000000, 40000000);
@@ -111,13 +120,26 @@ class DemoDataSeeder extends Seeder
             'jenis_dokumen' => str_starts_with($no, 'MoA') ? 'MoA' : 'MoU',
             'tgl_mulai' => $mulai->toDateString(), 'tgl_berakhir' => $akhir->toDateString(),
             'nilai_komitmen' => $nilai, 'status' => $status,
+            'id_pembuka' => $this->wr4->id_pengguna, 'tgl_dibuka' => $mulai->toDateString(),
         ]);
     }
 
-    private function skema(string $nama, string $jenis, int $kuota, float $nominal, float $ipk, array $bobot, int $bukaHari, int $tutupHari, string $status = 'dibuka'): SkemaBeasiswa
+    private function pelaksanaan(Kontrak $k, string $nama, float $alokasi, int $target, string $status, $mulai, $selesai, Pengguna $pelaksana): Pelaksanaan
+    {
+        return Pelaksanaan::create([
+            'id_pelaksanaan' => Kode::berikutnya('t_pelaksanaan', 'id_pelaksanaan', 'PL', 4),
+            'id_kontrak' => $k->id_kontrak, 'id_pelaksana' => $pelaksana->id_pengguna, 'nama_program' => $nama,
+            'tgl_mulai' => $mulai->toDateString(), 'tgl_selesai' => $selesai->toDateString(),
+            'target_penerima' => $target, 'alokasi_dana' => $alokasi, 'status' => $status,
+            'catatan' => 'Data contoh (seeder)',
+        ]);
+    }
+
+    private function skema(Pelaksanaan $pl, string $nama, string $jenis, int $kuota, float $nominal, float $ipk, array $bobot, int $bukaHari, int $tutupHari, string $status = 'dibuka'): SkemaBeasiswa
     {
         return SkemaBeasiswa::create([
             'id_skema' => Kode::berikutnya('t_skema_beasiswa', 'id_skema', 'SB', 3),
+            'id_pelaksanaan' => $pl->id_pelaksanaan,
             'nama_skema' => $nama, 'jenis' => $jenis, 'kuota' => $kuota, 'nominal_per_penerima' => $nominal,
             'ipk_minimum' => $ipk,
             'kriteria_seleksi' => json_encode(['akademik' => $bobot[0], 'nonakademik' => $bobot[1], 'kebutuhan' => $bobot[2]]),

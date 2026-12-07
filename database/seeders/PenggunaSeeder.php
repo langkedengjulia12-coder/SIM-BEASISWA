@@ -17,6 +17,8 @@ class PenggunaSeeder extends Seeder
     {
         Pengguna::create(['username' => 'admin.wr3', 'password' => self::PASSWORD, 'nama' => 'Admin Wakil Rektor 3',
             'email' => 'wr3@ukri.ac.id', 'role' => Pengguna::ROLE_ADMIN]);
+        Pengguna::create(['username' => 'admin.wr4', 'password' => self::PASSWORD, 'nama' => 'Admin Wakil Rektor 4 (Kerja Sama)',
+            'email' => 'wr4@ukri.ac.id', 'role' => Pengguna::ROLE_WR4]);
         Pengguna::create(['username' => 'staf.beasiswa', 'password' => self::PASSWORD, 'nama' => 'Staf Unit Beasiswa',
             'email' => 'beasiswa@ukri.ac.id', 'role' => Pengguna::ROLE_STAF]);
 

@@ -20,6 +20,7 @@ class DashboardController extends Controller
 
         return match (true) {
             $u->isAdmin() => redirect()->route('dashboard.admin'),
+            $u->isWr4() => redirect()->route('mitra.index'),
             $u->isStaf() => redirect()->route('beranda'),
             $u->isMitra() => redirect()->route('laporan.index'),
             default => redirect()->route('pendaftaran.status'),
@@ -33,7 +34,7 @@ class DashboardController extends Controller
 
         // 1. Hitung penerima aktif, total dana tersalurkan, dan kontrak aktif
         $penyaluranTahun = Penyaluran::whereIn('status', ['tersalurkan', 'dikonfirmasi'])
-            ->whereBetween('tgl_penyaluran', ["{$tahun}-01-01", "{$tahun}-12-31"])
+            ->whereDate('tgl_penyaluran', '>=', "{$tahun}-01-01")->whereDate('tgl_penyaluran', '<=', "{$tahun}-12-31")
             ->get();
 
         $kartu = [
@@ -79,12 +80,12 @@ class DashboardController extends Controller
     public function beranda()
     {
         $tugas = [
-            ['label' => 'Mitra menunggu verifikasi', 'jumlah' => Mitra::where('status_verifikasi', 'menunggu')->count(), 'route' => 'mitra.index'],
+            ['label' => 'Pelaksanaan direncanakan (belum dimulai)', 'jumlah' => \App\Models\Pelaksanaan::where('status', 'direncanakan')->count(), 'route' => 'pelaksanaan.index'],
             ['label' => 'Pendaftar menunggu verifikasi berkas', 'jumlah' => Pendaftaran::where('status', 'diajukan')->count(), 'route' => 'verifikasi.index'],
             ['label' => 'Pendaftar siap dinilai', 'jumlah' => Pendaftaran::where('status', 'lolos_administrasi')->count(), 'route' => 'penilaian.index'],
             ['label' => 'Skema dibuka', 'jumlah' => SkemaBeasiswa::where('status', 'dibuka')->count(), 'route' => 'skema.index'],
             ['label' => 'Penyaluran gagal (perlu diulang)', 'jumlah' => Penyaluran::where('status', 'gagal')->count(), 'route' => 'penyaluran.index'],
-            ['label' => 'Kontrak berakhir ≤ 30 hari', 'jumlah' => Kontrak::berlaku()->whereDate('tgl_berakhir', '<=', now()->addDays(30)->toDateString())->count(), 'route' => 'kontrak.index'],
+            ['label' => 'Pelaksanaan kerja sama berjalan', 'jumlah' => \App\Models\Pelaksanaan::where('status', 'berjalan')->count(), 'route' => 'pelaksanaan.index'],
         ];
 
         return view('beranda', compact('tugas'));

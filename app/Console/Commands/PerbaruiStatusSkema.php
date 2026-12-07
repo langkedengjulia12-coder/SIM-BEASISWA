@@ -17,7 +17,9 @@ class PerbaruiStatusSkema extends Command
         $hari = now()->toDateString();
 
         foreach (SkemaBeasiswa::where('status', 'draf')->whereDate('tgl_buka', '<=', $hari)->whereDate('tgl_tutup', '>=', $hari)->get() as $s) {
-            if ($s->komitmen()->exists() && $s->kebutuhan_dana <= $s->sisaKomitmen()) {
+            $alokasiCukup = $s->pelaksanaan && $s->pelaksanaan->status === 'berjalan'
+                && $s->kebutuhan_dana <= $s->pelaksanaan->sisaAlokasi($s->id_skema);
+            if ($alokasiCukup && $s->komitmen()->exists() && $s->kebutuhan_dana <= $s->sisaKomitmen()) {
                 $s->update(['status' => 'dibuka']);
                 $dibuka++;
             }

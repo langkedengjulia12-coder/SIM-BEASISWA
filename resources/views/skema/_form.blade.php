@@ -1,6 +1,15 @@
 @php
     $b = $s?->bobot ?? ['akademik' => 40, 'nonakademik' => 30, 'kebutuhan' => 30];
     @endphp
+<x-select-field label="Pelaksanaan Kerja Sama (berjalan)" name="id_pelaksanaan" required class="lg:col-span-3">
+    <option value="">- pilih pelaksanaan -</option>
+    @foreach ($pelaksanaan as $pl)
+        <option value="{{ $pl->id_pelaksanaan }}" @selected(($s === null ? old('id_pelaksanaan') : $s->id_pelaksanaan) == $pl->id_pelaksanaan)>{{ $pl->nama_program }} - {{ $pl->kontrak->mitra->nama_mitra }} (sisa alokasi {{ \App\Support\Kode::rupiah($pl->sisaAlokasi($s?->id_skema)) }})</option>
+    @endforeach
+    @if ($s && ! $pelaksanaan->contains('id_pelaksanaan', $s->id_pelaksanaan))
+        <option value="{{ $s->id_pelaksanaan }}" selected>{{ $s->pelaksanaan->nama_program }} ({{ $s->pelaksanaan->status }})</option>
+    @endif
+</x-select-field>
 <x-field :keep="$s === null" label="Nama Skema" name="nama_skema" :value="$s?->nama_skema" required class="lg:col-span-2" />
 <x-select-field label="Jenis Beasiswa" name="jenis" required>
     @foreach ($jenis as $k => $lbl)<option value="{{ $k }}" @selected(($s === null ? old('jenis') : $s->jenis) == $k)>{{ $lbl }}</option>@endforeach

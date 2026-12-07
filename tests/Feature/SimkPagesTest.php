@@ -27,16 +27,28 @@ class SimkPagesTest extends TestCase
     public function test_halaman_admin_wr3(): void
     {
         $a = $this->user('admin.wr3');
-        foreach (['/admin/dashboard', '/pengguna', '/mitra', '/kontrak', '/komitmen', '/skema', '/seleksi/verifikasi',
+        foreach (['/admin/dashboard', '/pengguna', '/pelaksanaan', '/komitmen', '/skema', '/seleksi/verifikasi',
             '/seleksi/penilaian', '/seleksi/penetapan', '/penyaluran', '/laporan', '/ekspor', '/monitoring', '/notifikasi'] as $url) {
             $this->actingAs($a)->get($url)->assertOk();
         }
+    }
+
+    public function test_halaman_admin_wr4_membuka_kerja_sama(): void
+    {
+        $w = $this->user('admin.wr4');
+        $this->actingAs($w)->get('/mitra')->assertOk()->assertSee('PT Maju Sejahtera');
+        $this->actingAs($w)->get('/kontrak')->assertOk()->assertSee('Dibuka:');
+        $this->actingAs($w)->get('/komitmen')->assertOk()->assertSee('Tambah Komitmen Dana');
+        $this->actingAs($w)->get('/pelaksanaan')->assertOk()->assertSee('hanya untuk dilihat')->assertDontSee('Buat Pelaksanaan Kerja Sama');
+        $this->actingAs($w)->get('/laporan')->assertOk();
+        $this->actingAs($w)->get('/skema')->assertRedirect(route('dashboard'));
     }
 
     public function test_halaman_staf_beasiswa_dan_detail(): void
     {
         $s = $this->user('staf.beasiswa');
         $this->actingAs($s)->get('/beranda')->assertOk();
+        $this->actingAs($s)->get('/pelaksanaan')->assertOk()->assertSee('Buat Pelaksanaan Kerja Sama');
 
         $skema = \App\Models\SkemaBeasiswa::where('status', 'dibuka')->first();
         $this->actingAs($s)->get('/seleksi/penilaian?skema='.$skema->id_skema)->assertOk();

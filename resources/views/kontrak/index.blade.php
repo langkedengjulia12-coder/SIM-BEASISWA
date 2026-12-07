@@ -43,7 +43,7 @@
         <tbody class="divide-y divide-slate-100">
         @forelse ($kontrak as $k)
             <tr>
-                <td class="px-3 py-2"><span class="font-mono text-xs">{{ $k->id_kontrak }}</span><br><span class="text-xs text-slate-500">{{ $k->no_dokumen }} ({{ $k->jenis_dokumen }})</span></td>
+                <td class="px-3 py-2"><span class="font-mono text-xs">{{ $k->id_kontrak }}</span><br><span class="text-xs text-slate-500">{{ $k->no_dokumen }} ({{ $k->jenis_dokumen }})</span><br><span class="text-xs text-slate-400">Dibuka: {{ $k->tgl_dibuka?->format('d-m-Y') }} &middot; {{ $k->pembuka->nama ?? '-' }}</span></td>
                 <td class="px-3 py-2"><span class="font-medium">{{ $k->mitra->nama_mitra }}</span><br><span class="text-xs text-slate-500">{{ $k->judul }}</span></td>
                 <td class="px-3 py-2">{{ $k->tgl_mulai->format('d-m-Y') }} s.d. {{ $k->tgl_berakhir->format('d-m-Y') }}
                     @if (in_array($k->status, ['aktif', 'diperpanjang']) && $k->sisa_hari <= 30 && $k->sisa_hari >= 0)

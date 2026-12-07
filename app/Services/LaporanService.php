@@ -48,7 +48,7 @@ class LaporanService
             }
 
             $peny = Penyaluran::whereIn('status', ['tersalurkan', 'dikonfirmasi'])
-                ->whereBetween('tgl_penyaluran', [$awal->toDateString(), $akhir->toDateString()])
+                ->whereDate('tgl_penyaluran', '>=', $awal->toDateString())->whereDate('tgl_penyaluran', '<=', $akhir->toDateString())
                 ->whereHas('penerima', fn ($q) => $q->where('id_skema', $s->id_skema))
                 ->get();
 
@@ -81,7 +81,7 @@ class LaporanService
     public function akademik(Carbon $awal, Carbon $akhir): array
     {
         $data = StatusAkademik::with('penerima.mahasiswa', 'penerima.skema')
-            ->whereBetween('tgl_pembaruan', [$awal->toDateString(), $akhir->toDateString()])
+            ->whereDate('tgl_pembaruan', '>=', $awal->toDateString())->whereDate('tgl_pembaruan', '<=', $akhir->toDateString())
             ->orderBy('semester')->get();
 
         $rows = $data->map(fn ($d) => [
@@ -108,7 +108,7 @@ class LaporanService
     public function komprehensif(Carbon $awal, Carbon $akhir, ?string $idMitra = null): array
     {
         $q = Penyaluran::with('penerima.mahasiswa', 'penerima.skema.komitmen.kontrak.mitra')
-            ->whereBetween('tgl_penyaluran', [$awal->toDateString(), $akhir->toDateString()])
+            ->whereDate('tgl_penyaluran', '>=', $awal->toDateString())->whereDate('tgl_penyaluran', '<=', $akhir->toDateString())
             ->orderBy('tgl_penyaluran');
 
         $data = $q->get();

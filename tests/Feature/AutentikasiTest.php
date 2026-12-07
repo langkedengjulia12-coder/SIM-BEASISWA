@@ -71,6 +71,13 @@ class AutentikasiTest extends TestCase
         $this->assertStringContainsString('terkunci', session('errors')->first('username'));
     }
 
+    public function test_login_admin_wr4_diarahkan_ke_halaman_kerja_sama(): void
+    {
+        $this->wr4();
+        $this->post('/login', ['username' => 'wr4a', 'password' => 'rahasia123'])->assertRedirect(route('dashboard'));
+        $this->get('/dashboard')->assertRedirect(route('mitra.index'));
+    }
+
     public function test_tamu_dialihkan_ke_login_dan_role_dibatasi(): void
     {
         $this->get('/mitra')->assertRedirect('/login');
@@ -79,10 +86,30 @@ class AutentikasiTest extends TestCase
         $this->actingAs($mhs->pengguna)->get('/mitra')->assertRedirect(route('dashboard'));
         $this->actingAs($mhs->pengguna)->get('/pengguna')->assertRedirect(route('dashboard'));
 
+        // Staf: pelaksanaan & seleksi; BUKAN membuka kerja sama (mitra/kontrak) dan bukan kelola pengguna
         $staf = $this->staf();
-        $this->actingAs($staf)->get('/mitra')->assertOk();
-        $this->actingAs($staf)->get('/pengguna')->assertRedirect(route('dashboard'));   // khusus admin
+        $this->actingAs($staf)->get('/skema')->assertOk();
+        $this->actingAs($staf)->get('/pelaksanaan')->assertOk();
+        $this->actingAs($staf)->get('/mitra')->assertRedirect(route('dashboard'));
+        $this->actingAs($staf)->get('/kontrak')->assertRedirect(route('dashboard'));
+        $this->actingAs($staf)->get('/pengguna')->assertRedirect(route('dashboard'));
 
-        $this->actingAs($this->akun(Pengguna::ROLE_ADMIN, 'adminx'))->get('/mitra')->assertOk();   // admin mewarisi staf
+        // Admin WR3 mewarisi hak Staf, tetapi tidak mewarisi hak Admin WR4
+        $admin = $this->akun(Pengguna::ROLE_ADMIN, 'adminx');
+        $this->actingAs($admin)->get('/skema')->assertOk();
+        $this->actingAs($admin)->get('/pelaksanaan')->assertOk();
+        $this->actingAs($admin)->get('/pengguna')->assertOk();
+        $this->actingAs($admin)->get('/mitra')->assertRedirect(route('dashboard'));
+
+        // Admin WR4: membuka kerja sama; pelaksanaan hanya lihat; tidak ke skema/seleksi
+        $wr4 = $this->wr4();
+        $this->actingAs($wr4)->get('/mitra')->assertOk();
+        $this->actingAs($wr4)->get('/kontrak')->assertOk();
+        $this->actingAs($wr4)->get('/komitmen')->assertOk();
+        $this->actingAs($wr4)->get('/pelaksanaan')->assertOk();
+        $this->actingAs($wr4)->get('/laporan')->assertOk();
+        $this->actingAs($wr4)->get('/skema')->assertRedirect(route('dashboard'));
+        $this->actingAs($wr4)->get('/seleksi/verifikasi')->assertRedirect(route('dashboard'));
+        $this->actingAs($wr4)->post('/pelaksanaan', [])->assertRedirect(route('dashboard'));
     }
 }

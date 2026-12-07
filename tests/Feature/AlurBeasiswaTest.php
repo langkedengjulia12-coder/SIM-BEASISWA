@@ -34,23 +34,23 @@ class AlurBeasiswaTest extends TestCase
         Storage::fake('local');
     }
 
-    // ---------------------------------------------------------------- P-02 s.d. P-05
+    // ---------------------------------------------------------------- P-02 s.d. P-05 (Admin WR4 membuka kerja sama)
 
     public function test_mitra_duplikat_ditolak_dan_verifikasi_membuat_akun_mitra(): void
     {
-        $staf = $this->staf();
+        $wr4 = $this->wr4();
         $data = ['nama_mitra' => 'PT Baru', 'jenis_mitra' => 'industri', 'nama_pic' => 'Ani', 'email_pic' => 'ani@baru.test'];
 
-        $this->actingAs($staf)->post('/mitra', $data)->assertSessionHas('success', 'Data mitra berhasil disimpan.');
+        $this->actingAs($wr4)->post('/mitra', $data)->assertSessionHas('success', 'Data mitra berhasil disimpan.');
         $m = Mitra::first();
         $this->assertMatchesRegularExpression('/^MT\.\d{2}\.0001$/', $m->id_mitra);
         $this->assertSame('menunggu', $m->status_verifikasi);
 
-        $this->actingAs($staf)->post('/mitra', $data)
+        $this->actingAs($wr4)->post('/mitra', $data)
             ->assertSessionHas('error', 'Mitra dengan nama dan email PIC tersebut sudah terdaftar.');
         $this->assertSame(1, Mitra::count());
 
-        $this->actingAs($staf)->post("/mitra/{$m->id_mitra}/verifikasi", ['status' => 'terverifikasi'])->assertSessionHas('success');
+        $this->actingAs($wr4)->post("/mitra/{$m->id_mitra}/verifikasi", ['status' => 'terverifikasi'])->assertSessionHas('success');
         $m->refresh();
         $this->assertSame('terverifikasi', $m->status_verifikasi);
         $akun = Pengguna::find($m->id_pengguna);
@@ -58,68 +58,103 @@ class AlurBeasiswaTest extends TestCase
         $this->assertSame('ani@baru.test', $akun->email);
     }
 
+    public function test_staf_dan_wr3_tidak_boleh_membuka_kerja_sama(): void
+    {
+        $data = ['nama_mitra' => 'PT Baru', 'jenis_mitra' => 'industri', 'nama_pic' => 'Ani', 'email_pic' => 'ani@baru.test'];
+
+        $staf = $this->staf();
+        $this->actingAs($staf)->post('/mitra', $data)->assertRedirect(route('dashboard'));
+        $this->actingAs($this->admin())->post('/mitra', $data)->assertRedirect(route('dashboard'));
+        $this->assertSame(0, Mitra::count());
+
+        $m = $this->mitraTerverifikasi();
+        $kontrak = ['id_mitra' => $m->id_mitra, 'no_dokumen' => 'X-1', 'judul' => 'J', 'jenis_dokumen' => 'MoU',
+            'nilai_komitmen' => 1000, 'status' => 'aktif', 'tgl_mulai' => '2026-01-01', 'tgl_berakhir' => '2026-12-31'];
+        $this->actingAs($staf)->post('/kontrak', $kontrak)->assertRedirect(route('dashboard'));
+        $this->assertSame(0, \App\Models\Kontrak::count());
+    }
+
     public function test_kontrak_validasi_tanggal_dan_penyimpanan_berkas_terenkripsi(): void
     {
-        $staf = $this->staf();
+        $wr4 = $this->wr4();
         $m = $this->mitraTerverifikasi();
         $dasar = ['id_mitra' => $m->id_mitra, 'no_dokumen' => 'MoU-1', 'judul' => 'Judul', 'jenis_dokumen' => 'MoU',
             'nilai_komitmen' => 50000000, 'status' => 'aktif'];
 
-        $this->actingAs($staf)->post('/kontrak', $dasar + ['tgl_mulai' => '2026-06-01', 'tgl_berakhir' => '2026-05-01'])
+        $this->actingAs($wr4)->post('/kontrak', $dasar + ['tgl_mulai' => '2026-06-01', 'tgl_berakhir' => '2026-05-01'])
             ->assertSessionHasErrors(['tgl_berakhir' => 'Tanggal berakhir harus setelah tanggal mulai.']);
 
-        $this->actingAs($staf)->post('/kontrak', $dasar + [
+        $this->actingAs($wr4)->post('/kontrak', $dasar + [
             'tgl_mulai' => now()->toDateString(), 'tgl_berakhir' => now()->addYear()->toDateString(),
             'file_dokumen' => $this->berkas('mou.pdf'),
         ])->assertSessionHas('success', 'Kontrak berhasil disimpan.');
 
         $k = \App\Models\Kontrak::first();
+        $this->assertSame($wr4->id_pengguna, $k->id_pembuka);               // dibuka oleh Admin WR4
+        $this->assertSame(now()->toDateString(), $k->tgl_dibuka->toDateString());
         [$path] = explode('|', $k->file_dokumen);
         Storage::disk('local')->assertExists($path);
         $this->assertStringNotContainsString('%PDF', Storage::disk('local')->get($path));    // terenkripsi
-        $this->actingAs($staf)->get("/kontrak/{$k->id_kontrak}/berkas")->assertOk();         // dapat didekripsi
+        $this->actingAs($wr4)->get("/kontrak/{$k->id_kontrak}/berkas")->assertOk();         // dapat didekripsi
     }
 
-    public function test_komitmen_tidak_boleh_melebihi_dan_skema_butuh_dana_serta_bobot_100(): void
+    public function test_komitmen_oleh_wr4_dan_skema_butuh_pelaksanaan_berjalan_alokasi_dana_serta_bobot_100(): void
     {
+        $wr4 = $this->wr4();
         $staf = $this->staf();
         $k = $this->kontrakAktif($this->mitraTerverifikasi());
+        $pelBerjalan = $this->pelaksanaan($k, ['alokasi_dana' => 10000000]);
         $bobot = ['bobot_akademik' => 40, 'bobot_nonakademik' => 30, 'bobot_kebutuhan' => 30];
-        $skemaData = ['nama_skema' => 'Prestasi', 'jenis' => 'prestasi', 'kuota' => 2, 'nominal_per_penerima' => 1000000,
-            'ipk_minimum' => 3.5, 'tgl_buka' => now()->toDateString(), 'tgl_tutup' => now()->addDays(10)->toDateString(),
-            'aturan_penyaluran' => 'per_semester'];
+        $skemaData = ['id_pelaksanaan' => $pelBerjalan->id_pelaksanaan, 'nama_skema' => 'Prestasi', 'jenis' => 'prestasi', 'kuota' => 2,
+            'nominal_per_penerima' => 1000000, 'ipk_minimum' => 3.5, 'tgl_buka' => now()->toDateString(),
+            'tgl_tutup' => now()->addDays(10)->toDateString(), 'aturan_penyaluran' => 'per_semester'];
 
         // bobot salah
         $this->actingAs($staf)->post('/skema', $skemaData + ['bobot_akademik' => 50, 'bobot_nonakademik' => 30, 'bobot_kebutuhan' => 30])
             ->assertSessionHas('error', 'Total bobot kriteria harus 100%.');
 
+        // pelaksanaan belum berjalan
+        $pelRencana = $this->pelaksanaan($k, ['status' => 'direncanakan', 'alokasi_dana' => 10000000]);
+        $this->actingAs($staf)->post('/skema', ['id_pelaksanaan' => $pelRencana->id_pelaksanaan] + $skemaData + $bobot)
+            ->assertSessionHas('error', 'Skema hanya dapat dibuat pada pelaksanaan kerja sama yang berstatus berjalan.');
+        $this->assertSame(0, SkemaBeasiswa::count());
+
+        // kebutuhan 2 x 1jt x 2 termin = 4jt > sisa alokasi 3jt
+        $kecil = $this->pelaksanaan($k, ['alokasi_dana' => 3000000]);
+        $this->actingAs($staf)->post('/skema', ['id_pelaksanaan' => $kecil->id_pelaksanaan] + $skemaData + $bobot)
+            ->assertSessionHas('error', 'Kuota x nominal melebihi komitmen dana atau sisa alokasi dana pelaksanaan.');
+
+        // alokasi cukup (10jt) -> tersimpan sebagai draf
         $this->actingAs($staf)->post('/skema', $skemaData + $bobot)->assertSessionHas('success', 'Skema berhasil disimpan.');
         $s = SkemaBeasiswa::first();
         $this->assertSame('draf', $s->status);
+        $this->assertSame($pelBerjalan->id_pelaksanaan, $s->id_pelaksanaan);
         $this->assertSame(4000000.0, $s->kebutuhan_dana);   // 2 x 1jt x 2 termin
+        $this->assertSame(6000000.0, $pelBerjalan->fresh()->sisaAlokasi());
 
-        // dana kurang: belum ada komitmen
+        // buka tanpa komitmen -> dana kurang
         $this->actingAs($staf)->post("/skema/{$s->id_skema}/buka")
-            ->assertSessionHas('error', 'Kuota x nominal melebihi komitmen dana yang tersedia.');
+            ->assertSessionHas('error', 'Kuota x nominal melebihi komitmen dana atau sisa alokasi dana pelaksanaan.');
 
-        // komitmen terkait skema (3jt < 4jt) -> tetap kurang
-        $this->actingAs($staf)->post('/komitmen', ['id_kontrak' => $k->id_kontrak, 'id_skema' => $s->id_skema,
-            'tgl_komitmen' => now()->toDateString(), 'nominal_komitmen' => 3000000])->assertSessionHas('success');
+        // komitmen dicatat Admin WR4 (3jt < 4jt) -> tetap kurang; staf tidak boleh mencatat komitmen
+        $kom = ['id_kontrak' => $k->id_kontrak, 'id_skema' => $s->id_skema, 'tgl_komitmen' => now()->toDateString(), 'nominal_komitmen' => 3000000];
+        $this->actingAs($staf)->post('/komitmen', $kom)->assertRedirect(route('dashboard'));
+        $this->assertSame(0, \App\Models\KomitmenDana::count());
+        $this->actingAs($wr4)->post('/komitmen', $kom)->assertSessionHas('success');
         $this->actingAs($staf)->post("/skema/{$s->id_skema}/buka")->assertSessionHas('error');
 
-        // tambah komitmen -> cukup
-        $this->actingAs($staf)->post('/komitmen', ['id_kontrak' => $k->id_kontrak, 'id_skema' => $s->id_skema,
-            'tgl_komitmen' => now()->toDateString(), 'nominal_komitmen' => 2000000]);
+        $this->actingAs($wr4)->post('/komitmen', ['nominal_komitmen' => 2000000] + $kom);
         $this->actingAs($staf)->post("/skema/{$s->id_skema}/buka")->assertSessionHas('success');
         $this->assertSame('dibuka', $s->fresh()->status);
 
-        // catat penerimaan dana (ALGO-04)
+        // catat penerimaan dana (ALGO-04) oleh Admin WR4
         $kd = \App\Models\KomitmenDana::orderBy('id_komitmen')->first();       // komitmen 3jt
-        $this->actingAs($staf)->post("/komitmen/{$kd->id_komitmen}/penerimaan", ['jumlah' => 3500000])
+        $this->actingAs($wr4)->post("/komitmen/{$kd->id_komitmen}/penerimaan", ['jumlah' => 3500000])
             ->assertSessionHas('error', 'Nominal diterima melebihi nominal komitmen.');
-        $this->actingAs($staf)->post("/komitmen/{$kd->id_komitmen}/penerimaan", ['jumlah' => 3000000])
+        $this->actingAs($wr4)->post("/komitmen/{$kd->id_komitmen}/penerimaan", ['jumlah' => 3000000])
             ->assertSessionHas('success', 'Penerimaan dana berhasil dicatat.');
         $this->assertSame(3000000.0, $kd->fresh()->nominal_diterima);
+        $this->actingAs($staf)->post("/komitmen/{$kd->id_komitmen}/penerimaan", ['jumlah' => 1])->assertRedirect(route('dashboard'));
     }
 
     // ---------------------------------------------------------------- P-06 s.d. P-10
@@ -328,9 +363,13 @@ class AlurBeasiswaTest extends TestCase
         $this->actingAs($staf)->post('/laporan', ['jenis' => 'realisasi', 'periode_awal' => '2020-01-01', 'periode_akhir' => '2020-12-31'])
             ->assertSessionHas('error', 'Tidak ada data pada periode terpilih.');
 
+        // regresi: penyaluran pada tanggal AKHIR periode harus ikut terhitung
+        $hariIni = now()->toDateString();
+        $this->actingAs($staf)->post('/laporan', ['jenis' => 'realisasi', 'periode_awal' => $hariIni, 'periode_akhir' => $hariIni])->assertOk()->assertSee('Rp 1.000.000');
+
         $r = $this->actingAs($staf)->post('/laporan', ['jenis' => 'realisasi', 'periode_awal' => $awal, 'periode_akhir' => $akhir]);
         $r->assertOk()->assertSee('Skema Uji')->assertSee('Rp 1.000.000');
-        $this->assertSame(1, Laporan::where('jenis_laporan', 'realisasi')->count());
+        $this->assertSame(2, Laporan::where('jenis_laporan', 'realisasi')->count());   // 1 uji batas tanggal + 1 periode bulan ini
 
         // mitra hanya melihat skema yang didanainya
         $skemaLain = $this->skema(['nama_skema' => 'Skema Milik Mitra Lain']);

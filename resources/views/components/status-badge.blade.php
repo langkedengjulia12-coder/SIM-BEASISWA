@@ -10,11 +10,11 @@
     $peta = [
         'aktif' => $hijau, 'terverifikasi' => $hijau, 'valid' => $hijau, 'tersalurkan' => $hijau, 'dikonfirmasi' => $hijau,
         'diterima' => $hijau, 'memenuhi' => $hijau, 'dibuka' => $hijau,
-        'lolos_administrasi' => $biru, 'diproses' => $biru, 'diperpanjang' => $biru,
+        'lolos_administrasi' => $biru, 'diproses' => $biru, 'diperpanjang' => $biru, 'berjalan' => $biru,
         'dinilai' => $ungu,
-        'diajukan' => $kuning, 'menunggu' => $kuning,
+        'diajukan' => $kuning, 'menunggu' => $kuning, 'direncanakan' => $kuning,
         'cadangan' => $oranye, 'peringatan' => $oranye, 'tidak_lengkap' => $oranye,
-        'ditolak' => $merah, 'gagal' => $merah, 'tidak_valid' => $merah, 'tidak_memenuhi' => $merah, 'dihentikan' => $merah,
+        'ditolak' => $merah, 'gagal' => $merah, 'tidak_valid' => $merah, 'tidak_memenuhi' => $merah, 'dihentikan' => $merah, 'dibatalkan' => $merah,
     ];
     $kelas = $peta[$s] ?? $abu;
 @endphp

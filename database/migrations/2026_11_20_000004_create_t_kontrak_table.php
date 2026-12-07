@@ -19,8 +19,11 @@ return new class extends Migration
             $t->decimal('nilai_komitmen', 15, 2)->default(0);
             $t->string('status', 12)->default('draf');            // draf / aktif / berakhir / diperpanjang
             $t->string('file_dokumen', 255)->nullable();
+            $t->char('id_pembuka', 11);                           // Admin WR4 yang membuka kerja sama
+            $t->date('tgl_dibuka');
 
             $t->foreign('id_mitra')->references('id_mitra')->on('t_mitra');
+            $t->foreign('id_pembuka')->references('id_pengguna')->on('t_pengguna');
         });
     }
 

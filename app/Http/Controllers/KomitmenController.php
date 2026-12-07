@@ -28,8 +28,8 @@ class KomitmenController extends Controller
 
         return view('komitmen.index', [
             'komitmen' => $komitmen,
-            'kontrak' => $user->isStaf() ? Kontrak::with('mitra')->berlaku()->orderBy('id_kontrak')->get() : collect(),
-            'skema' => $user->isStaf() ? SkemaBeasiswa::whereIn('status', ['draf', 'dibuka', 'ditutup'])->orderBy('id_skema')->get() : collect(),
+            'kontrak' => $user->isWr4() ? Kontrak::with('mitra')->berlaku()->orderBy('id_kontrak')->get() : collect(),
+            'skema' => $user->isWr4() ? SkemaBeasiswa::whereIn('status', ['draf', 'dibuka', 'ditutup'])->orderBy('id_skema')->get() : collect(),
             'total' => [
                 'komitmen' => $komitmen->sum('nominal_komitmen'),
                 'diterima' => $komitmen->sum('nominal_diterima'),

@@ -35,6 +35,14 @@ class SimkCrudTest extends TestCase
         $this->assertSame('3.50', number_format(Mahasiswa::find('20241320099')->ipk, 2));
     }
 
+    public function test_admin_wr3_membuat_akun_admin_wr4(): void
+    {
+        $this->actingAs($this->admin())->post('/pengguna', ['username' => 'wr4.baru', 'nama' => 'WR4 Baru', 'email' => 'wr4b@ukri.test',
+            'role' => 'admin_wr4', 'password' => 'password123'])->assertSessionHas('success');
+        $this->assertSame('admin_wr4', Pengguna::where('username', 'wr4.baru')->value('role'));
+        $this->assertSame('Admin WR4 (Kerja Sama)', Pengguna::where('username', 'wr4.baru')->first()->label_role);
+    }
+
     public function test_pengguna_duplikat_dan_validasi_ditolak(): void
     {
         $admin = $this->admin();
@@ -73,9 +81,9 @@ class SimkCrudTest extends TestCase
     public function test_akun_dinonaktifkan_saat_sesi_berjalan_langsung_dikeluarkan(): void
     {
         $staf = $this->staf();
-        $this->actingAs($staf)->get('/mitra')->assertOk();
+        $this->actingAs($staf)->get('/skema')->assertOk();
         $staf->update(['status_aktif' => false]);
-        $this->actingAs($staf->fresh())->get('/mitra')->assertRedirect(route('login'));
+        $this->actingAs($staf->fresh())->get('/skema')->assertRedirect(route('login'));
     }
 
     public function test_skema_tidak_dapat_diubah_setelah_memiliki_penerima(): void
@@ -98,13 +106,15 @@ class SimkCrudTest extends TestCase
 
     public function test_perpanjang_kontrak_harus_setelah_tanggal_berakhir_lama(): void
     {
-        $staf = $this->staf();
+        $wr4 = $this->wr4();
         $k = $this->kontrakAktif($this->mitraTerverifikasi(), 20);
 
-        $this->actingAs($staf)->post("/kontrak/{$k->id_kontrak}/perpanjang", ['tgl_berakhir' => now()->addDays(5)->toDateString()])
+        $this->actingAs($wr4)->post("/kontrak/{$k->id_kontrak}/perpanjang", ['tgl_berakhir' => now()->addDays(5)->toDateString()])
             ->assertSessionHasErrors('tgl_berakhir');
-        $this->actingAs($staf)->post("/kontrak/{$k->id_kontrak}/perpanjang", ['tgl_berakhir' => now()->addYear()->toDateString()])
+        $this->actingAs($wr4)->post("/kontrak/{$k->id_kontrak}/perpanjang", ['tgl_berakhir' => now()->addYear()->toDateString()])
             ->assertSessionHas('success');
+        $this->actingAs($this->staf())->post("/kontrak/{$k->id_kontrak}/perpanjang", ['tgl_berakhir' => now()->addYears(2)->toDateString()])
+            ->assertRedirect(route('dashboard'));       // staf tidak berwenang
         $this->assertSame('diperpanjang', $k->fresh()->status);
     }
 }
