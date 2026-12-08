@@ -57,7 +57,10 @@
             ]],
         ];
         if ($user->isAdmin()) {
-            $menus[] = ['Administrasi', [['pengguna.index', 'Kelola Pengguna', $i['user'], ['pengguna.*']]]];
+            $menus[] = ['Administrasi', [
+                ['pengguna.index', 'Kelola Pengguna', $i['user'], ['pengguna.*']],
+                ['log.index', 'Log Aktivitas', $i['eye'], ['log.*']],
+            ]];
         }
     } elseif ($user->isWr4()) {
         // Admin WR4 (Wakil Rektor 4 Bidang Kerja Sama): membuka kerja sama

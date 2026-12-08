@@ -5,6 +5,7 @@ use App\Http\Controllers\DokumenController;
 use App\Http\Controllers\EksporController;
 use App\Http\Controllers\KomitmenController;
 use App\Http\Controllers\KontrakController;
+use App\Http\Controllers\LogAktivitasController;
 use App\Http\Controllers\LaporanController;
 use App\Http\Controllers\MitraController;
 use App\Http\Controllers\MonitoringController;
@@ -47,6 +48,7 @@ Route::middleware('auth')->group(function () {
         Route::get('/pengguna', [PenggunaController::class, 'index'])->name('pengguna.index');               // P-17
         Route::post('/pengguna', [PenggunaController::class, 'store'])->name('pengguna.store');
         Route::put('/pengguna/{pengguna}', [PenggunaController::class, 'update'])->name('pengguna.update');
+        Route::get('/log-aktivitas', [LogAktivitasController::class, 'index'])->name('log.index');           // Log aktivitas / jejak audit
     });
 
     // ---------------- Staf Unit Beasiswa (+ Admin WR3) ----------------
